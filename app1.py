@@ -8,7 +8,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 st.title("Movie Recommendation System")
 
 # Load Dataset
-df = pd.read_csv(r"D:\payal\NLP\03_movie_recommendation\final_data.csv")
+df = pd.read_csv("final_data.csv")
 
 # -----------------------------
 # Generate Similarities Button
@@ -20,7 +20,7 @@ if st.button("Generate similarities"):
 
     similarities = cosine_similarity(movie_vectors)
 
-    with open(r"D:\payal\NLP\03_movie_recommendation\similarities.pkl", "wb") as file:
+    with open("similarities.pkl", "wb") as file:
         pickle.dump(similarities, file)
 
     st.success("✅ similarities.pkl generated successfully!")
