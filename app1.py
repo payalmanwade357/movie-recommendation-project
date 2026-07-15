@@ -5,76 +5,103 @@ import os
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-st.title("Movie Recommendation System")
+# ---------------------------------
+# Page Title
+# ---------------------------------
+st.set_page_config(page_title="Movie Recommendation System")
+st.title("🎬 Movie Recommendation System")
 
+# ---------------------------------
 # Load Dataset
+# ---------------------------------
 df = pd.read_csv("final_data.csv")
 
-# -----------------------------
-# Generate Similarities Button
-# -----------------------------
-if st.button("Generate similarities"):
+# ---------------------------------
+# Generate similarities.pkl (only once)
+# ---------------------------------
+if not os.path.exists("similarities.pkl"):
 
-    cv = CountVectorizer(max_features=5000, stop_words="english")
-    movie_vectors = cv.fit_transform(df["tags"].fillna("")).toarray()
+    with st.spinner("Generating movie similarities..."):
 
-    similarities = cosine_similarity(movie_vectors)
+        cv = CountVectorizer(
+            max_features=5000,
+            stop_words="english"
+        )
 
-    with open("similarities.pkl", "wb") as file:
-        pickle.dump(similarities, file)
+        movie_vectors = cv.fit_transform(
+            df["tags"].fillna("")
+        ).toarray()
+
+        similarities = cosine_similarity(movie_vectors)
+
+        with open("similarities.pkl", "wb") as file:
+            pickle.dump(similarities, file)
 
     st.success("✅ similarities.pkl generated successfully!")
 
-# -----------------------------
+# ---------------------------------
 # Load similarities.pkl
-# -----------------------------
-similarities = None
+# ---------------------------------
+with open("similarities.pkl", "rb") as file:
+    similarities = pickle.load(file)
 
-if os.path.exists(r"D:\payal\NLP\03_movie_recommendation\similarities.pkl"):
-    with open(r"D:\payal\NLP\03_movie_recommendation\similarities.pkl", "rb") as file:
-        similarities = pickle.load(file)
-
-# Movie Names
+# ---------------------------------
+# Movie List
+# ---------------------------------
 names = sorted(df["title"].unique())
 
+# ---------------------------------
+# Functions
+# ---------------------------------
+def get_movie_index(movie_name):
+    result = df[df["title"] == movie_name]
 
-def get_movie_index(name):
-    for i in df.index:
-        if df.loc[i, "title"] == name:
-            return i
-    return -1
+    if result.empty:
+        return -1
+
+    return result.index[0]
 
 
-def get_movie_name(index):
-    return df.loc[index, "title"]
+def recommend(movie_name):
 
+    index = get_movie_index(movie_name)
 
-name = st.selectbox("Select Movie You Watched", names)
+    if index == -1:
+        return []
 
-# -----------------------------
-# Recommend Button
-# -----------------------------
+    similarity_scores = list(enumerate(similarities[index]))
+
+    similarity_scores = sorted(
+        similarity_scores,
+        key=lambda x: x[1],
+        reverse=True
+    )
+
+    recommendations = []
+
+    for movie in similarity_scores[1:6]:
+        movie_index = movie[0]
+        recommendations.append(df.iloc[movie_index]["title"])
+
+    return recommendations
+
+# ---------------------------------
+# UI
+# ---------------------------------
+selected_movie = st.selectbox(
+    "Select Movie You Watched",
+    names
+)
+
 if st.button("Recommend"):
 
-    if similarities is None:
-        st.error("❌ Please click 'Generate similarities' first.")
+    movies = recommend(selected_movie)
+
+    if len(movies) == 0:
+        st.error("Movie not found.")
 
     else:
-        index = get_movie_index(name)
+        st.subheader("🎥 Recommended Movies")
 
-        if index == -1:
-            st.error("Movie not found")
-
-        else:
-            st.subheader("Recommended Movies")
-
-            similarity_scores = list(enumerate(similarities[index]))
-            similarity_scores = sorted(
-                similarity_scores,
-                key=lambda x: x[1],
-                reverse=True
-            )
-
-            for i in range(1, 6):
-                movie_index = similarity_scores[i][0]
-                st.write(f"{i}. {get_movie_name(movie_index)}")
+        for i, movie in enumerate(movies, start=1):
+            st.write(f"{i}. {movie}")
